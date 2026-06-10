@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EC2 Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f7f8fa;
+      --surface: #ffffff;
+      --border: #e5e7eb;
+      --border-light: #f0f1f3;
+      --text: #111827;
+      --text-2: #6b7280;
+      --text-3: #9ca3af;
+      --accent: #2563eb;
+      --accent-bg: #eff6ff;
+      --green: #16a34a;
+      --green-bg: #f0fdf4;
+      --red: #dc2626;
+      --red-bg: #fef2f2;
+      --amber: #d97706;
+      --amber-bg: #fffbeb;
+      --radius: 10px;
+      --radius-sm: 6px;
+      --shadow: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    /* Top nav */
+    nav {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 24px;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .nav-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      font-size: 15px;
+      color: var(--text);
+    }
+    .nav-brand .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .badge {
+      font-size: 11px;
+      font-weight: 500;
+      padding: 3px 8px;
+      border-radius: 20px;
+      background: var(--green-bg);
+      color: var(--green);
+      border: 1px solid #bbf7d0;
+    }
+    .badge.warn { background: var(--amber-bg); color: var(--amber); border-color: #fde68a; }
+    .badge.err  { background: var(--red-bg);   color: var(--red);   border-color: #fecaca; }
+
+    /* Layout */
+    main { max-width: 1100px; margin: 0 auto; padding: 28px 24px; }
+
+    h2 {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--text-3);
+      margin-bottom: 12px;
+    }
+
+    /* Metric cards row */
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+    .metric {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+    }
+    .metric-label {
+      font-size: 12px;
+      color: var(--text-2);
+      font-weight: 500;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .metric-icon {
+      width: 18px; height: 18px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .metric-value {
+      font-size: 26px;
+      font-weight: 600;
+      color: var(--text);
+      font-family: 'JetBrains Mono', monospace;
+      line-height: 1.2;
+    }
+    .metric-sub {
+      font-size: 11px;
+      color: var(--text-3);
+      margin-top: 4px;
+    }
+
+    /* Two column */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 680px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      box-shadow: var(--shadow);
+    }
+
+    /* Progress bar */
+    .bar-wrap {
+      margin-bottom: 14px;
+    }
+    .bar-header {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      font-size: 13px;
+    }
+    .bar-track {
+      height: 7px;
+      background: var(--border-light);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 99px;
+      background: var(--accent);
+      transition: width 0.5s ease;
+    }
+    .bar-fill.warn { background: var(--amber); }
+    .bar-fill.danger { background: var(--red); }
+
+    /* System info */
+    .info-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border-light);
+      font-size: 13px;
+    }
+    .info-row:last-child { border-bottom: none; }
+    .info-key { color: var(--text-2); }
+    .info-val { font-family: 'JetBrains Mono', monospace; color: var(--text); font-size: 12.5px; }
+
+    /* API panel */
+    .api-section { margin-bottom: 20px; }
+    .endpoint-list { display: flex; flex-direction: column; gap: 8px; }
+    .endpoint {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 14px;
+      box-shadow: var(--shadow);
+    }
+    .method {
+      font-size: 11px;
+      font-weight: 600;
+      font-family: 'JetBrains Mono', monospace;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: var(--accent-bg);
+      color: var(--accent);
+      min-width: 42px;
+      text-align: center;
+    }
+    .ep-path {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12.5px;
+      flex: 1;
+      color: var(--text);
+    }
+    .ep-desc { font-size: 12px; color: var(--text-2); }
+    .btn-try {
+      font-size: 12px;
+      padding: 4px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      color: var(--text);
+      cursor: pointer;
+      font-family: inherit;
+      transition: background 0.15s;
+    }
+    .btn-try:hover { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); }
+
+    /* Request log */
+    .log-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    .log-table th {
+      text-align: left;
+      padding: 8px 10px;
+      color: var(--text-3);
+      font-weight: 500;
+      border-bottom: 1px solid var(--border);
+      font-size: 11.5px;
+    }
+    .log-table td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border-light);
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .log-table tr:last-child td { border-bottom: none; }
+    .status-ok { color: var(--green); }
+    .status-err { color: var(--red); }
+    .log-time { color: var(--text-3); font-size: 11.5px; }
+
+    .empty { color: var(--text-3); font-size: 13px; padding: 16px 0; text-align: center; }
+
+    /* Response preview */
+    #response-box {
+      display: none;
+      margin-top: 14px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 14px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: var(--text);
+      white-space: pre-wrap;
+      max-height: 240px;
+      overflow-y: auto;
+    }
+
+    /* Refresh ticker */
+    .refresh-note { font-size: 11.5px; color: var(--text-3); margin-top: 6px; }
+
+    /* Uptime */
+    .uptime-display {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 20px;
+      font-weight: 500;
+      color: var(--text);
+    }
+  </style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-brand">
+    <span class="dot"></span>
+    EC2 Dashboard
+  </div>
+  <div class="nav-right">
+    <span id="server-badge" class="badge">checking...</span>
+    <span id="uptime-nav" style="font-size:12px; color: var(--text-2); font-family: 'JetBrains Mono', monospace;"></span>
+  </div>
+</nav>
+
+<main>
+
+  <!-- Metric cards -->
+  <h2>System overview</h2>
+  <div class="metrics">
+    <div class="metric">
+      <div class="metric-label">
+        <svg class="metric-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="2" y="5" width="16" height="10" rx="2"/><path d="M7 9h6M7 11h4"/>
+        </svg>
+        CPU load
+      </div>
+      <div class="metric-value" id="cpu-pct">—</div>
+      <div class="metric-sub" id="cpu-cores">— cores</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">
+        <svg class="metric-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M3 5h14v10H3z" rx="1"/><path d="M17 8h1v4h-1"/>
+        </svg>
+        Memory used
+      </div>
+      <div class="metric-value" id="mem-pct">—</div>
+      <div class="metric-sub" id="mem-detail">— / —</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">
+        <svg class="metric-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5">
+          <circle cx="10" cy="10" r="7"/><polyline points="10 6 10 10 13 12"/>
+        </svg>
+        App uptime
+      </div>
+      <div class="uptime-display" id="app-uptime">—</div>
+      <div class="metric-sub">since server start</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">
+        <svg class="metric-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5">
+          <circle cx="10" cy="10" r="7"/><path d="M10 6v4l3 3"/>
+        </svg>
+        OS uptime
+      </div>
+      <div class="uptime-display" id="os-uptime">—</div>
+      <div class="metric-sub">since last reboot</div>
+    </div>
+  </div>
+
+  <!-- Charts row -->
+  <div class="grid-2">
+    <div class="card">
+      <h2>Resource utilization</h2>
+      <div class="bar-wrap">
+        <div class="bar-header">
+          <span>CPU</span>
+          <span id="cpu-bar-label">—%</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill" id="cpu-bar" style="width:0%"></div></div>
+      </div>
+      <div class="bar-wrap">
+        <div class="bar-header">
+          <span>Memory</span>
+          <span id="mem-bar-label">—%</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill" id="mem-bar" style="width:0%"></div></div>
+      </div>
+      <div class="bar-wrap" style="margin-bottom:0">
+        <div class="bar-header">
+          <span>Load avg (1m)</span>
+          <span id="load-label">—</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill" id="load-bar" style="width:0%"></div></div>
+      </div>
+      <p class="refresh-note" id="last-refresh">Refreshes every 5s</p>
+    </div>
+
+    <div class="card">
+      <h2>System info</h2>
+      <div class="info-row">
+        <span class="info-key">Hostname</span>
+        <span class="info-val" id="s-hostname">—</span>
+      </div>
+      <div class="info-row">
+        <span class="info-key">Platform</span>
+        <span class="info-val" id="s-platform">—</span>
+      </div>
+      <div class="info-row">
+        <span class="info-key">Architecture</span>
+        <span class="info-val" id="s-arch">—</span>
+      </div>
+      <div class="info-row">
+        <span class="info-key">CPU model</span>
+        <span class="info-val" id="s-cpu" style="max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">—</span>
+      </div>
+      <div class="info-row">
+        <span class="info-key">IP address</span>
+        <span class="info-val" id="s-ip">—</span>
+      </div>
+      <div class="info-row">
+        <span class="info-key">Load avg (1/5/15m)</span>
+        <span class="info-val" id="s-load">—</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- API Explorer -->
+  <div class="api-section">
+    <h2>API endpoints</h2>
+    <div class="endpoint-list">
+      <div class="endpoint">
+        <span class="method">GET</span>
+        <span class="ep-path">/api/stats</span>
+        <span class="ep-desc">System metrics</span>
+        <button class="btn-try" onclick="tryEndpoint('/api/stats')">Try →</button>
+      </div>
+      <div class="endpoint">
+        <span class="method">GET</span>
+        <span class="ep-path">/api/health</span>
+        <span class="ep-desc">Health check</span>
+        <button class="btn-try" onclick="tryEndpoint('/api/health')">Try →</button>
+      </div>
+      <div class="endpoint">
+        <span class="method">GET</span>
+        <span class="ep-path">/api/logs</span>
+        <span class="ep-desc">Recent requests</span>
+        <button class="btn-try" onclick="tryEndpoint('/api/logs')">Try →</button>
+      </div>
+      <div class="endpoint">
+        <span class="method">GET</span>
+        <span class="ep-path">/api/demo/data</span>
+        <span class="ep-desc">Sample data response</span>
+        <button class="btn-try" onclick="tryEndpoint('/api/demo/data')">Try →</button>
+      </div>
+      <div class="endpoint">
+        <span class="method">GET</span>
+        <span class="ep-path">/api/demo/error</span>
+        <span class="ep-desc">Simulated 500 error</span>
+        <button class="btn-try" onclick="tryEndpoint('/api/demo/error')">Try →</button>
+      </div>
+    </div>
+    <pre id="response-box"></pre>
+  </div>
+
+  <!-- Request log -->
+  <div class="card">
+    <h2>Recent requests</h2>
+    <table class="log-table">
+      <thead>
+        <tr>
+          <th>Time</th>
+          <th>Method</th>
+          <th>Path</th>
+          <th>Status</th>
+          <th>Latency</th>
+        </tr>
+      </thead>
+      <tbody id="log-body">
+        <tr><td colspan="5" class="empty">No requests logged yet — try an endpoint above</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+</main>
+
+<script>
+  function fmtBytes(b) {
+    if (b >= 1073741824) return (b / 1073741824).toFixed(1) + ' GB';
+    return (b / 1048576).toFixed(0) + ' MB';
+  }
+
+  function fmtUptime(s) {
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const sec = s % 60;
+    if (h > 0) return `${h}h ${m}m`;
+    if (m > 0) return `${m}m ${sec}s`;
+    return `${sec}s`;
+  }
+
+  function colorBar(el, pct) {
+    el.classList.remove('warn', 'danger');
+    if (pct >= 85) el.classList.add('danger');
+    else if (pct >= 65) el.classList.add('warn');
+  }
+
+  async function fetchStats() {
+    try {
+      const r = await fetch('/api/stats');
+      const d = await r.json();
+
+      // Badge
+      document.getElementById('server-badge').textContent = 'online';
+      document.getElementById('server-badge').className = 'badge';
+
+      // Metric cards
+      document.getElementById('cpu-pct').textContent = d.cpu.percent + '%';
+      document.getElementById('cpu-cores').textContent = d.cpu.cores + ' cores · ' + d.cpu.model.split(' ').slice(0,3).join(' ');
+      document.getElementById('mem-pct').textContent = d.memory.percent + '%';
+      document.getElementById('mem-detail').textContent = fmtBytes(d.memory.used) + ' / ' + fmtBytes(d.memory.total);
+      document.getElementById('app-uptime').textContent = fmtUptime(d.system.uptime);
+      document.getElementById('os-uptime').textContent = fmtUptime(d.system.osUptime);
+      document.getElementById('uptime-nav').textContent = fmtUptime(d.system.uptime);
+
+      // Bars
+      const cpuPct = d.cpu.percent;
+      const memPct = d.memory.percent;
+      const loadPct = Math.min(100, Math.round((d.cpu.loadAvg[0] / d.cpu.cores) * 100));
+
+      const cpuBar = document.getElementById('cpu-bar');
+      const memBar = document.getElementById('mem-bar');
+      const loadBar = document.getElementById('load-bar');
+      cpuBar.style.width = cpuPct + '%';
+      memBar.style.width = memPct + '%';
+      loadBar.style.width = loadPct + '%';
+      colorBar(cpuBar, cpuPct);
+      colorBar(memBar, memPct);
+      colorBar(loadBar, loadPct);
+      document.getElementById('cpu-bar-label').textContent = cpuPct + '%';
+      document.getElementById('mem-bar-label').textContent = memPct + '%';
+      document.getElementById('load-label').textContent = d.cpu.loadAvg.join(' / ');
+
+      // System info
+      document.getElementById('s-hostname').textContent = d.system.hostname;
+      document.getElementById('s-platform').textContent = d.system.platform;
+      document.getElementById('s-arch').textContent = d.system.arch;
+      document.getElementById('s-cpu').textContent = d.cpu.model;
+      document.getElementById('s-load').textContent = d.cpu.loadAvg.join(' / ');
+      const ips = d.network.map(n => n.address).join(', ') || 'N/A';
+      document.getElementById('s-ip').textContent = ips;
+
+      document.getElementById('last-refresh').textContent = 'Last updated: ' + new Date().toLocaleTimeString();
+    } catch (e) {
+      document.getElementById('server-badge').textContent = 'offline';
+      document.getElementById('server-badge').className = 'badge err';
+    }
+  }
+
+  async function fetchLogs() {
+    try {
+      const r = await fetch('/api/logs');
+      const logs = await r.json();
+      const tbody = document.getElementById('log-body');
+      if (!logs.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="empty">No requests logged yet — try an endpoint above</td></tr>';
+        return;
+      }
+      tbody.innerHTML = logs.map(l => {
+        const t = new Date(l.time).toLocaleTimeString();
+        const sc = l.status < 400 ? 'status-ok' : 'status-err';
+        return `<tr>
+          <td class="log-time">${t}</td>
+          <td>${l.method}</td>
+          <td>${l.path}</td>
+          <td class="${sc}">${l.status}</td>
+          <td>${l.ms}ms</td>
+        </tr>`;
+      }).join('');
+    } catch (_) {}
+  }
+
+  async function tryEndpoint(path) {
+    const box = document.getElementById('response-box');
+    box.style.display = 'block';
+    box.textContent = 'Loading...';
+    try {
+      const start = Date.now();
+      const r = await fetch(path);
+      const d = await r.json();
+      const ms = Date.now() - start;
+      box.textContent = `HTTP ${r.status} · ${ms}ms\n\n` + JSON.stringify(d, null, 2);
+      box.style.borderColor = r.ok ? '#bbf7d0' : '#fecaca';
+      setTimeout(fetchLogs, 300);
+    } catch (e) {
+      box.textContent = 'Error: ' + e.message;
+    }
+  }
+
+  fetchStats();
+  fetchLogs();
+  setInterval(fetchStats, 5000);
+  setInterval(fetchLogs, 5000);
+</script>
+</body>
+</html>
